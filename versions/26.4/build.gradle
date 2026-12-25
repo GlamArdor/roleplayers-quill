@@ -55,10 +55,9 @@ dependencies {
 	compileOnly "maven.modrinth:modmenu:${project.modmenu_version}"
 	compileOnly "maven.modrinth:cloth-config:${project.cloth_version}"
 	if (!project.hasProperty("noCloth")) {
-		// no 26.4 build of it yet; the 26.3 jar breaks the game, so tests run without it (the fallback screen)
-		// localRuntime "maven.modrinth:modmenu:${project.modmenu_version}"
-		// no 26.4 build of it yet; the 26.3 jar breaks the game, so tests run without it (the fallback screen)
-		// localRuntime "maven.modrinth:cloth-config:${project.cloth_version}"
+		localRuntime "maven.modrinth:modmenu:${project.modmenu_version}"
+		localRuntime "maven.modrinth:placeholder-api:${project.placeholder_api_version}"
+		localRuntime "maven.modrinth:cloth-config:${project.cloth_version}"
 	}
 }
 

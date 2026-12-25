@@ -68,6 +68,7 @@ public final class QuillGameTest implements FabricClientGameTest {
 				step("editor buttons", () -> editorButtons(ctx, server));
 				step("sneak opens the vanilla editor", () -> vanillaEditor(ctx, server));
 				step("reading a signed book", () -> reading(ctx, server));
+				step("ink after a reset", () -> inkAfterReset(ctx, server));
 				step("lectern", () -> lectern(ctx, server));
 				step("chat", () -> chat(ctx, server));
 				step("sign", () -> sign(ctx, server));
@@ -411,6 +412,49 @@ public final class QuillGameTest implements FabricClientGameTest {
 		}
 		ctx.setScreen(() -> null);
 		ctx.waitTicks(3);
+	}
+
+	/** A page with a §r in it: every line has to stay black and without a shadow. */
+	private void inkAfterReset(ClientGameTestContext ctx, TestServerContext server) {
+		server.runCommand("item replace entity @a weapon.mainhand with minecraft:written_book[written_book_content={"
+				+ "title:\"Ink\",author:\"Bob\",pages:[\"§lWorkers§r\\n==========\\n§nAlchemy§r\\n1. Lilit\\n2. Someone\"]}]");
+		ctx.waitTicks(5);
+		ctx.getInput().pressKey(options -> options.keyUse);
+		ctx.waitForScreen(BookViewScreen.class);
+		ctx.waitTicks(5);
+		ctx.takeScreenshot("quill_35_ink");
+		int[] counts = ctx.computeOnClient(mc -> {
+			try {
+				var field = BookViewScreen.class.getDeclaredField("cachedPageComponents");
+				field.setAccessible(true);
+				var styled = BookViewScreen.class.getDeclaredField("PAGE_TEXT_STYLE");
+				styled.setAccessible(true);
+				Component page = BookViewScreen.BookAccess.fromItem(mc.player.getMainHandItem()).getPage(0);
+				var vanilla = mc.font.split(net.minecraft.network.chat.ComponentUtils.mergeStyles(page,
+						(net.minecraft.network.chat.Style) styled.get(null)), 114);
+				List<?> shown = (List<?>) field.get(mc.gui.screen());
+				return new int[] {inkless(shown), inkless(vanilla), shown.size()};
+			} catch (ReflectiveOperationException error) {
+				throw new RuntimeException(error);
+			}
+		});
+		info("letters without ink: " + counts[0] + ", the game by itself: " + counts[1] + ", lines: " + counts[2]);
+		check("a page stays black after a reset", counts[0] == 0 && counts[2] == 5);
+		ctx.setScreen(() -> null);
+		ctx.waitTicks(3);
+	}
+
+	private static int inkless(List<?> lines) {
+		int[] count = {0};
+		for (Object line : lines) {
+			((net.minecraft.util.FormattedCharSequence) line).accept((index, style, codepoint) -> {
+				if (style.getColor() == null || style.getShadowColor() == null) {
+					count[0]++;
+				}
+				return true;
+			});
+		}
+		return count[0];
 	}
 
 	private void reading(ClientGameTestContext ctx, TestServerContext server) {

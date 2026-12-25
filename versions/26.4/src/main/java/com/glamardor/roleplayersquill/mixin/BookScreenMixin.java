@@ -11,6 +11,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.BookViewScreen;
 import net.minecraft.network.chat.Component;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -38,6 +39,10 @@ public abstract class BookScreenMixin extends Screen implements ReadHost {
 
 	@Shadow
 	protected abstract boolean forcePage(int index);
+
+	@Shadow
+	@Final
+	private static net.minecraft.network.chat.Style PAGE_TEXT_STYLE;
 
 	@Unique
 	private ReadTools roleplayersquill$tools;
@@ -89,6 +94,24 @@ public abstract class BookScreenMixin extends Screen implements ReadHost {
 	}
 
 	// ---- hooks --------------------------------------------------------------------------------------
+
+	/**
+	 * Keeps the ink of a page black after a {@code §r}.
+	 *
+	 * <p>The game no longer draws a page in black: it puts black and "no shadow" into the style of
+	 * the text, and then breaks the page into lines starting from an empty style. {@code §r} goes
+	 * back to that empty style, so from the next line on the page is white with a shadow. Breaking
+	 * it from the page's own style is all it takes. Not tied to {@code suppressed}: a book opened
+	 * sneaking has to be readable too.
+	 */
+	@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "visitText", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/gui/Font;split(Lnet/minecraft/network/chat/FormattedText;I)Ljava/util/List;"))
+	private java.util.List<net.minecraft.util.FormattedCharSequence> roleplayersquill$keepInk(
+			net.minecraft.client.gui.Font font, net.minecraft.network.chat.FormattedText page, int width,
+			com.llamalad7.mixinextras.injector.wrapoperation.Operation<java.util.List<net.minecraft.util.FormattedCharSequence>> original) {
+		return net.minecraft.locale.Language.getInstance()
+				.getVisualOrder(font.getSplitter().splitLines(page, width, PAGE_TEXT_STYLE));
+	}
 
 	@Inject(method = "init", at = @At("TAIL"))
 	private void roleplayersquill$init(CallbackInfo ci) {
